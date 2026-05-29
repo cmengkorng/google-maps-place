@@ -4,6 +4,10 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+# Bolt: Use a persistent session for connection pooling to speed up repeated API calls.
+# Reusing the underlying TCP connection reduces latency.
+session = requests.Session()
+
 
 def get_place(search_text, location:dict, nextPageToken):
     # Define the search parameters
@@ -31,7 +35,9 @@ def get_place(search_text, location:dict, nextPageToken):
     
     if nextPageToken:
         data['pageToken'] = nextPageToken
-    response = requests.post(settings.PLACE_URL, headers=headers, json=data)
+
+    # Bolt: Replaced requests.post with session.post for connection reuse
+    response = session.post(settings.PLACE_URL, headers=headers, json=data)
     if response.status_code == 200:
         return response.json().get('places', []), response.json().get('nextPageToken')
 
