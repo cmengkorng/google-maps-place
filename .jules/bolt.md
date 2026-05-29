@@ -1,0 +1,3 @@
+## 2024-05-29 - Network Optimization: Connection Pooling
+**Learning:** The Google Maps extraction script frequently makes repeated API calls within loops (e.g., in `fetch_location` in `src/utils.py`). Initially, it used `requests.post` for each call, leading to excessive TLS handshakes and TCP connection overhead.
+**Action:** Replaced `requests.post` with `session.post` using a global `requests.Session()` object in `src/google_maps_api.py`. This implements connection pooling and keeps the underlying connection alive for subsequent requests, providing a straightforward and measurable performance improvement for bulk operations.
