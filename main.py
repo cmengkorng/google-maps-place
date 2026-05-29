@@ -76,6 +76,7 @@ def main(search_keywords:list, scan_file:str, outlet_check, outlet_file):
         df.to_excel(output, index=False)
 
     logger.info(f"saved output file: {output}")
+    return output
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Scan a file for given keywords.")
