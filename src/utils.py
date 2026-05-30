@@ -4,6 +4,7 @@ import pandas as pd
 from src import google_maps_api
 import ast
 import numpy as np
+from typing import Union
 
 import logging
 
@@ -88,20 +89,64 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
-        return None
+    if isinstance(x, list):
+        return x[0].get('googleMapsUri') if len(x) > 0 else None
+
+    # Safely handle potential array/list truth value errors with pd.isna
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
-        return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
-        return None
+        if pd.isna(x):
+            return None
+    except ValueError:
+        pass
+
+    if isinstance(x, str):
+        try:
+            parsed_list = ast.literal_eval(x)  # Convert string to list
+            return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            pass
+    return None
+
+def _get_lat(x):
+    if isinstance(x, dict): return x.get('latitude')
+    if pd.isna(x): return np.nan
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['latitude']
+        except:
+            return np.nan
+    return np.nan
+
+def _get_lon(x):
+    if isinstance(x, dict): return x.get('longitude')
+    if pd.isna(x): return np.nan
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['longitude']
+        except:
+            return np.nan
+    return np.nan
+
+def _get_text(x):
+    if isinstance(x, dict): return x.get('text')
+    if pd.isna(x): return None
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['text']
+        except:
+            return None
+    return None
     
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
+def clean_data(data:Union[str, pd.DataFrame]) -> pd.DataFrame:
+    if isinstance(data, str):
+        df = pd.read_csv(data)
+    else:
+        df = data.copy()
+
+    df['latitude'] = df['location'].apply(_get_lat)
+    df['longitude'] = df['location'].apply(_get_lon)
     df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+    df['name'] = df['displayName'].apply(_get_text)
 
     df['telephone'] = df['nationalPhoneNumber'].copy()
     df['google_maps_link'] = df['googleMapsUri'].copy()
