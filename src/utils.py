@@ -88,23 +88,30 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
-        return None
+    # Performance Optimization: Avoid ast.literal_eval for nested objects.
+    # Handles both direct list inputs from API and stringified lists from legacy parsing.
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
+        parsed_list = x
+        if isinstance(x, str):
+            parsed_list = ast.literal_eval(x)  # Convert string to list only if needed
         return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
+    except (ValueError, SyntaxError, IndexError, KeyError, TypeError):
         return None
     
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+def clean_data(df:pd.DataFrame) -> pd.DataFrame:
+    # ⚡ Bolt Optimization:
+    # Instead of reading from CSV which stringifies nested dicts/lists,
+    # we now take the DataFrame directly and extract properties safely using .get()
+    # avoiding the slow ast.literal_eval entirely.
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+    # Check if location is stringified (backward compatibility) or dict
+    df['latitude'] = df['location'].apply(lambda x: x.get('latitude') if isinstance(x, dict) else (ast.literal_eval(x)['latitude'] if pd.notna(x) else None))
+    df['longitude'] = df['location'].apply(lambda x: x.get('longitude') if isinstance(x, dict) else (ast.literal_eval(x)['longitude'] if pd.notna(x) else None))
+    df['photo_link'] = df['photos'].apply(extract_name)
+    df['name'] = df['displayName'].apply(lambda x: x.get('text') if isinstance(x, dict) else (ast.literal_eval(x)['text'] if pd.notna(x) else None))
+
+    df['telephone'] = df['nationalPhoneNumber'].copy() if 'nationalPhoneNumber' in df.columns else None
+    df['google_maps_link'] = df['googleMapsUri'].copy() if 'googleMapsUri' in df.columns else None
     cols = ['name',
             'telephone', 
             'area',
@@ -115,6 +122,11 @@ def clean_data(file:str) -> pd.DataFrame:
             'photo_link',
             'google_maps_link'
             ]
+    # Ensure all columns exist to prevent KeyError
+    for col in cols:
+        if col not in df.columns:
+            df[col] = None
+
     return df[cols].drop_duplicates()
 
 
