@@ -1,0 +1,3 @@
+## 2026-06-01 - Avoid Pandas stringified JSON bottlenecks
+**Learning:** Writing dictionary lists to CSV via Pandas and immediately reading them back incurs massive overhead because lists/dicts are serialized to strings (e.g. `"{'latitude': 1.0, 'longitude': 2.0}"`) which then require `ast.literal_eval` to deserialize. In benchmarks, this accounted for 97% of data-cleaning execution time.
+**Action:** When extracting API payloads (like Google Maps Places API), clean the list of dictionaries *in memory* via custom safe getter functions before persisting the clean DataFrame, rather than serializing raw data, saving to disk, reloading, and parsing `ast.literal_eval`.

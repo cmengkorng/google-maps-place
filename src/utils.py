@@ -88,23 +88,66 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
-        return None
-    try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
-        return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
-        return None
-    
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+    if isinstance(x, str):
+        if pd.isna(x):
+            return None
+        try:
+            parsed_list = ast.literal_eval(x)  # Convert string to list
+            return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            return None
+    if isinstance(x, list) and len(x) > 0 and isinstance(x[0], dict):
+        return x[0].get('googleMapsUri')
+    return None
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+def extract_lat(x):
+    if isinstance(x, str):
+        return ast.literal_eval(x)['latitude']
+    elif isinstance(x, dict):
+        return x.get('latitude')
+    return None
+
+def extract_lon(x):
+    if isinstance(x, str):
+        return ast.literal_eval(x)['longitude']
+    elif isinstance(x, dict):
+        return x.get('longitude')
+    return None
+
+def extract_text(x):
+    if isinstance(x, str):
+        return ast.literal_eval(x)['text']
+    elif isinstance(x, dict):
+        return x.get('text')
+    return None
+    
+def clean_data(data) -> pd.DataFrame:
+    if isinstance(data, str):
+        df = pd.read_csv(data)
+    elif isinstance(data, list):
+        df = pd.DataFrame(data)
+    elif isinstance(data, pd.DataFrame):
+        df = data.copy()
+    else:
+        raise ValueError("Invalid input data type for clean_data")
+
+    if 'location' in df.columns:
+        df['latitude'] = df['location'].apply(extract_lat)
+        df['longitude'] = df['location'].apply(extract_lon)
+    if 'photos' in df.columns:
+        df['photo_link'] = df['photos'].apply(extract_name)
+    if 'displayName' in df.columns:
+        df['name'] = df['displayName'].apply(extract_text)
+
+    if 'nationalPhoneNumber' in df.columns:
+        df['telephone'] = df['nationalPhoneNumber'].copy()
+    else:
+        df['telephone'] = None
+
+    if 'googleMapsUri' in df.columns:
+        df['google_maps_link'] = df['googleMapsUri'].copy()
+    else:
+        df['google_maps_link'] = None
     cols = ['name',
             'telephone', 
             'area',
