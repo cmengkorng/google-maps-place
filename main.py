@@ -52,8 +52,11 @@ def main(search_keywords:list, scan_file:str, outlet_check, outlet_file):
         all_places.extend(places)
     pd.DataFrame(all_places).to_csv(output_raw, index=False)
     logger.info(f'saved file: {output_raw}')
-    logger.info(f'clean: {output_raw}')
-    df = utils.clean_data(output_raw)
+
+    # ⚡ Bolt Optimization: Pass the raw list of dictionaries instead of writing to CSV and reading back
+    # This avoids the slow ast.literal_eval on nested objects like 'location' and 'photos'.
+    logger.info(f'clean data in-memory')
+    df = utils.clean_data(all_places)
 
     if outlet_check:
         outlets = pd.read_excel(outlet_file)

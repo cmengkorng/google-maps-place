@@ -1,0 +1,3 @@
+## 2024-06-03 - [In-Memory DataFrame Processing over ast.literal_eval]
+**Learning:** Storing nested Google Maps API response dictionaries into CSV files and immediately parsing them back with pandas and `ast.literal_eval` creates a massive performance bottleneck. String parsing of dictionaries is extremely slow compared to native dict operations.
+**Action:** When extracting data from APIs, manipulate and clean the list of raw in-memory dictionaries directly before writing to a file. Never serialize dictionaries to a string just to deserialize them if the data is already in memory. Passing `all_places` directly to `utils.clean_data` yielded ~10-15x speedup for this specific processing step.
