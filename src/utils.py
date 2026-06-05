@@ -88,23 +88,61 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    # Check if x is a float (pd.isna handles np.nan correctly for scalars)
+    if isinstance(x, float) and pd.isna(x):
         return None
+    # For strings and objects that aren't missing
+    if x is None:
+        return None
+
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
+        # Check if it's already a list (in-memory processing)
+        if isinstance(x, list):
+            parsed_list = x
+        else:
+            parsed_list = ast.literal_eval(x)  # Convert string to list
         return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
     except (ValueError, SyntaxError, IndexError, KeyError):
         return None
     
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+def clean_data(df: pd.DataFrame) -> pd.DataFrame:
+    # ⚡ Bolt: Check if processing a DataFrame directly instead of reading a file
+    if isinstance(df, str):
+        df = pd.read_csv(df)
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+    def extract_coord(x, key):
+        if isinstance(x, float) and pd.isna(x):
+            return None
+        if x is None:
+            return None
+
+        if isinstance(x, dict):
+            return x.get(key)
+        try:
+            return ast.literal_eval(x).get(key)
+        except Exception:
+            return None
+
+    def extract_text(x):
+        if isinstance(x, float) and pd.isna(x):
+            return None
+        if x is None:
+            return None
+
+        if isinstance(x, dict):
+            return x.get('text')
+        try:
+            return ast.literal_eval(x).get('text')
+        except Exception:
+            return None
+
+    df['latitude'] = df['location'].apply(lambda x: extract_coord(x, 'latitude'))
+    df['longitude'] = df['location'].apply(lambda x: extract_coord(x, 'longitude'))
+    df['photo_link'] = df['photos'].apply(extract_name)
+    df['name'] = df['displayName'].apply(extract_text)
+
+    df['telephone'] = df.get('nationalPhoneNumber', pd.Series(dtype=str)).copy()
+    df['google_maps_link'] = df.get('googleMapsUri', pd.Series(dtype=str)).copy()
     cols = ['name',
             'telephone', 
             'area',

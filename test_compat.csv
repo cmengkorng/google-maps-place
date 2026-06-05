@@ -1,0 +1,2 @@
+location,photos,displayName,nationalPhoneNumber,googleMapsUri,area,category,rating,latitude,longitude,photo_link,name,telephone,google_maps_link
+"{'latitude': 1.23, 'longitude': 4.56}",[{'googleMapsUri': 'http://example.com/photo'}],{'text': 'Place Name'},12345678,http://example.com/place,Area 1,Cat 1,4.5,1.23,4.56,http://example.com/photo,Place Name,12345678,http://example.com/place
