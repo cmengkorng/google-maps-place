@@ -50,10 +50,15 @@ def main(search_keywords:list, scan_file:str, outlet_check, outlet_file):
         logger.info(bounary)
         places = utils.fetch_location(search_list=search_keywords, area=areas.loc[i, 'area'], bounary=bounary)
         all_places.extend(places)
-    pd.DataFrame(all_places).to_csv(output_raw, index=False)
+
+    # Save raw data
+    df_raw = pd.DataFrame(all_places)
+    df_raw.to_csv(output_raw, index=False)
     logger.info(f'saved file: {output_raw}')
-    logger.info(f'clean: {output_raw}')
-    df = utils.clean_data(output_raw)
+
+    # Process the dataframe directly in memory to avoid parsing the stringified dicts from csv later
+    logger.info('clean: in-memory processing')
+    df = utils.clean_data(df_raw)
 
     if outlet_check:
         outlets = pd.read_excel(outlet_file)
