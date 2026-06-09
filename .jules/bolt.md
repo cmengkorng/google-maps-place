@@ -1,0 +1,3 @@
+## 2024-05-24 - [Avoid CSV Serialization for API Dictionaries]
+**Learning:** Serializing raw Google Maps API dictionaries to CSV strings and deserializing them with `ast.literal_eval` causes a significant performance bottleneck in Pandas `apply` operations (~10-15x slower).
+**Action:** When processing complex objects (dicts/lists) retrieved from APIs, process the Pandas DataFrame entirely in-memory using its native types before (or alongside) saving the raw results to CSV. Use explicit type checking (`isinstance`) instead of relying on `ast.literal_eval` for safety and performance.
