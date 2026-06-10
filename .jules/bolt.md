@@ -1,0 +1,3 @@
+## 2024-06-10 - Eliminate JSON-String Serialization Overhead for Python Objects
+**Learning:** For processing nested JSON-like API data (like dictionaries or lists inside Google Maps responses), serializing this data to CSV and deserializing using `ast.literal_eval` causes a significant performance bottleneck. In-memory data passing via Pandas DataFrames completely avoids string casting overhead and prevents file I/O latency.
+**Action:** Always process complex API response data in-memory when possible rather than writing to file and re-reading. Ensure utility functions are generic enough to handle either string paths or raw DataFrames securely without causing index errors.
