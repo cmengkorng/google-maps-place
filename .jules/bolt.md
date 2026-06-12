@@ -1,0 +1,3 @@
+## 2026-06-12 - [In-Memory DataFrame Processing over CSV Serialization]
+**Learning:** [Serializing Google Maps API JSON responses (which contain nested dicts and lists) into a CSV string and immediately deserializing them using `ast.literal_eval` via `apply` functions is a massive performance bottleneck, slowing data pipelines significantly.]
+**Action:** [When cleaning data right after fetching it, pass the raw Pandas DataFrame directly into the cleaning function instead of writing it to disk and reading it back. Ensure extraction functions handle both native Python objects (dicts/lists) and string representations to maintain backward compatibility, and avoid `pd.isna(x)` for array comparisons.]
