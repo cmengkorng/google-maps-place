@@ -88,23 +88,49 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
         return None
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
+        parsed_list = ast.literal_eval(x) if isinstance(x, str) else x  # Handle string or list directly
         return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
+    except (ValueError, SyntaxError, IndexError, KeyError, TypeError):
         return None
     
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+def parse_field(x, key):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return None
+    try:
+        val = ast.literal_eval(x) if isinstance(x, str) else x
+        return val.get(key) if isinstance(val, dict) else None
+    except (ValueError, SyntaxError, TypeError, AttributeError):
+        return None
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+def clean_data(data) -> pd.DataFrame:
+    # Accept either file path or DataFrame
+    if isinstance(data, str):
+        df = pd.read_csv(data)
+    elif isinstance(data, pd.DataFrame):
+        df = data.copy()
+    else:
+        raise ValueError("Input to clean_data must be a file path (str) or a pandas DataFrame")
+
+    df['latitude'] = df['location'].apply(lambda x: parse_field(x, 'latitude'))
+    df['longitude'] = df['location'].apply(lambda x: parse_field(x, 'longitude'))
+
+    if 'photos' in df.columns:
+        df['photo_link'] = df['photos'].apply(extract_name)
+    else:
+        df['photo_link'] = None
+
+    df['name'] = df['displayName'].apply(lambda x: parse_field(x, 'text'))
+
+    # Handle optional columns
+    df['telephone'] = df['nationalPhoneNumber'] if 'nationalPhoneNumber' in df.columns else None
+    df['google_maps_link'] = df['googleMapsUri'] if 'googleMapsUri' in df.columns else None
+
+    if 'rating' not in df.columns:
+        df['rating'] = None
+
     cols = ['name',
             'telephone', 
             'area',
@@ -115,7 +141,11 @@ def clean_data(file:str) -> pd.DataFrame:
             'photo_link',
             'google_maps_link'
             ]
-    return df[cols].drop_duplicates()
+
+    # Filter only columns that exist
+    existing_cols = [c for c in cols if c in df.columns]
+
+    return df[existing_cols].drop_duplicates()
 
 
 
