@@ -88,23 +88,90 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
         return None
-    try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
-        return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
-        return None
-    
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+    # Handle in-memory list of dicts directly
+    if isinstance(x, list):
+        return x[0].get('googleMapsUri') if x and isinstance(x[0], dict) else None
+
+    # Handle string representation
+    if isinstance(x, str):
+        try:
+            parsed_list = ast.literal_eval(x)  # Convert string to list
+            return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            return None
+
+    return None
+
+def extract_lat(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return None
+    if isinstance(x, dict):
+        return x.get('latitude')
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['latitude']
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            return None
+    return None
+
+def extract_lng(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return None
+    if isinstance(x, dict):
+        return x.get('longitude')
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['longitude']
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            return None
+    return None
+
+def extract_text(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return None
+    if isinstance(x, dict):
+        return x.get('text')
+    if isinstance(x, str):
+        try:
+            return ast.literal_eval(x)['text']
+        except (ValueError, SyntaxError, IndexError, KeyError):
+            return None
+    return None
+
+def clean_data(data) -> pd.DataFrame:
+    """
+    Cleans Google Maps API data.
+    Accepts either a file path (str) or a pandas DataFrame directly.
+    Passing a DataFrame directly is highly performant as it avoids CSV serialization/deserialization.
+    """
+    if isinstance(data, str):
+        df = pd.read_csv(data)
+    elif isinstance(data, pd.DataFrame):
+        df = data.copy()
+    else:
+        raise ValueError("data must be a file path string or a pandas DataFrame")
+
+    df['latitude'] = df.get('location', pd.Series(dtype=object)).apply(extract_lat)
+    df['longitude'] = df.get('location', pd.Series(dtype=object)).apply(extract_lng)
+    df['photo_link'] = df.get('photos', pd.Series(dtype=object)).apply(extract_name)
+    df['name'] = df.get('displayName', pd.Series(dtype=object)).apply(extract_text)
+
+    df['telephone'] = df.get('nationalPhoneNumber', pd.Series(dtype=object)).copy()
+    df['google_maps_link'] = df.get('googleMapsUri', pd.Series(dtype=object)).copy()
+    
+    # Conditionally include rating or fill with NaNs if not present
+    if 'rating' not in df.columns:
+        df['rating'] = None
+
+    # Conditionally include area and category or fill with NaNs if not present
+    if 'area' not in df.columns:
+        df['area'] = None
+    if 'category' not in df.columns:
+        df['category'] = None
+
     cols = ['name',
             'telephone', 
             'area',
@@ -115,6 +182,9 @@ def clean_data(file:str) -> pd.DataFrame:
             'photo_link',
             'google_maps_link'
             ]
+
+    # Filter to only columns that actually exist just in case, though we populated all above
+    cols = [c for c in cols if c in df.columns]
     return df[cols].drop_duplicates()
 
 
