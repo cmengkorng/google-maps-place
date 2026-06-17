@@ -1,0 +1,3 @@
+## 2024-06-11 - [Optimize Data Clean processing from Google Maps API]
+**Learning:** We were processing Google Maps API results by saving them to a CSV file and converting string representations of dicts/lists back to Python objects via `ast.literal_eval`. For thousands of records, I found that this serialization and deserialization overhead was significantly slower than passing and cleaning the in-memory pandas DataFrame.
+**Action:** When handling complex objects (like list of dicts) from APIs that need cleaning, preserve the objects in memory whenever possible instead of roundtripping them via strings in a CSV file. Always type-check variable before applying operations like `ast.literal_eval` to seamlessly support both in-memory Python objects and raw file inputs.
