@@ -50,10 +50,13 @@ def main(search_keywords:list, scan_file:str, outlet_check, outlet_file):
         logger.info(bounary)
         places = utils.fetch_location(search_list=search_keywords, area=areas.loc[i, 'area'], bounary=bounary)
         all_places.extend(places)
-    pd.DataFrame(all_places).to_csv(output_raw, index=False)
+
+    df_raw = pd.DataFrame(all_places)
+    logger.info(f'clean: DataFrame in-memory')
+    df = utils.clean_data(df_raw)
+
+    df_raw.to_csv(output_raw, index=False)
     logger.info(f'saved file: {output_raw}')
-    logger.info(f'clean: {output_raw}')
-    df = utils.clean_data(output_raw)
 
     if outlet_check:
         outlets = pd.read_excel(outlet_file)
