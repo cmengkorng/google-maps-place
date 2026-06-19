@@ -1,0 +1,3 @@
+## 2024-05-24 - [Avoid CSV Serialization/Deserialization for In-Memory Pandas Transformations]
+**Learning:** Writing a Pandas DataFrame (containing nested list/dictionary structures) to a CSV and immediately reading it back in forces the use of `ast.literal_eval` during data cleaning. This serialization/deserialization step is extremely slow (often a ~10x bottleneck) on large datasets.
+**Action:** When a raw list of dictionaries is loaded into a Pandas DataFrame, always pass the in-memory `pd.DataFrame` directly to any downstream transformation functions. Save the intermediate artifacts (e.g., raw CSV files) asynchronously or after completing the high-performance in-memory processing.
