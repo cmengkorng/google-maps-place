@@ -12,43 +12,43 @@ logger = logging.getLogger(__name__)
 def split_rectangle(high, low, split_type='vertical'):
     """
     Split a rectangle into two smaller rectangles.
-    
+
     :param high: Tuple of the high point (lat, long) for top-left corner
     :param low: Tuple of the low point (lat, long) for bottom-right corner
     :param split_type: 'vertical' to split along longitude, 'horizontal' to split along latitude
     :return: Two rectangles, each defined by (lat, long) tuples for high and low points
     """
-    
+
     high_lat, high_long = high
     low_lat, low_long = low
-    
+
     if split_type == 'vertical':
         # Split along longitude
         midpoint_long = (high_long + low_long) / 2
-        
+
         # Rectangle 1
         rec1_high = (high_lat, high_long)
         rec1_low = (low_lat, midpoint_long)
-        
+
         # Rectangle 2
         rec2_high = (high_lat, midpoint_long)
         rec2_low = (low_lat, low_long)
-        
+
     elif split_type == 'horizontal':
         # Split along latitude
         midpoint_lat = (high_lat + low_lat) / 2
-        
+
         # Rectangle 1
         rec1_high = (high_lat, high_long)
         rec1_low = (midpoint_lat, low_long)
-        
+
         # Rectangle 2
         rec2_high = (midpoint_lat, high_long)
         rec2_low = (low_lat, low_long)
-        
+
     else:
         raise ValueError("Invalid split_type. Choose 'vertical' or 'horizontal'.")
-    
+
     return {
         'rec1': {
             'high': rec1_high,
@@ -84,29 +84,78 @@ def fetch_location(search_list, area, bounary):
                     continue
                 else:
                     paginate = False
-    
+
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    if isinstance(x, float) and pd.isna(x):
+        return None
+    if x is None:
         return None
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
+        if isinstance(x, str):
+            parsed_list = ast.literal_eval(x)  # Convert string to list
+        else:
+            parsed_list = x
         return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
+    except (ValueError, SyntaxError, IndexError, KeyError, TypeError):
         return None
-    
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+def clean_data(file_or_df) -> pd.DataFrame:
+    """
+    Cleans data from either a CSV file path or a Pandas DataFrame.
+    Processing in-memory DataFrames is significantly faster as it avoids
+    the overhead of serializing to CSV and parsing strings back
+    with ast.literal_eval.
+    """
+    if isinstance(file_or_df, str):
+        df = pd.read_csv(file_or_df)
+    else:
+        df = file_or_df.copy()
+
+    def get_lat(x):
+        if isinstance(x, str):
+            return ast.literal_eval(x).get('latitude')
+        return x.get('latitude') if isinstance(x, dict) else None
+
+    def get_lng(x):
+        if isinstance(x, str):
+            return ast.literal_eval(x).get('longitude')
+        return x.get('longitude') if isinstance(x, dict) else None
+
+    def get_name(x):
+        if isinstance(x, str):
+            return ast.literal_eval(x).get('text')
+        return x.get('text') if isinstance(x, dict) else None
+
+    df['latitude'] = df['location'].apply(get_lat)
+    df['longitude'] = df['location'].apply(get_lng)
+
+    # Handle photos column if missing
+    if 'photos' in df.columns:
+        df['photo_link'] = df['photos'].apply(extract_name)
+    else:
+        df['photo_link'] = None
+
+    df['name'] = df['displayName'].apply(get_name)
+
+    # Need to handle missing optional columns to prevent KeyErrors
+    if 'nationalPhoneNumber' in df.columns:
+        df['telephone'] = df['nationalPhoneNumber'].copy()
+    else:
+        df['telephone'] = None
+
+    if 'googleMapsUri' in df.columns:
+        df['google_maps_link'] = df['googleMapsUri'].copy()
+    else:
+        df['google_maps_link'] = None
+
+    if 'rating' not in df.columns:
+        df['rating'] = None
+
+
     cols = ['name',
-            'telephone', 
+            'telephone',
             'area',
             'category',
             'rating',
@@ -119,10 +168,10 @@ def clean_data(file:str) -> pd.DataFrame:
 
 
 
-def nearest_point_v2(df_points:pd.DataFrame, 
-                     df_location:pd.DataFrame, 
-                     location_col:str, 
-                     df_point_coords_col:list=['latitude', 'longitude'], 
+def nearest_point_v2(df_points:pd.DataFrame,
+                     df_location:pd.DataFrame,
+                     location_col:str,
+                     df_point_coords_col:list=['latitude', 'longitude'],
                      df_location_coords_col:list=['latitude', 'longitude'],
                      output_col:list=['nearest_location', 'distance_km']
                      )-> pd.DataFrame:
