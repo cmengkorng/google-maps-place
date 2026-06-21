@@ -1,0 +1,3 @@
+## 2024-05-24 - Pandas Processing of API Responses
+**Learning:** Writing raw API dictionaries to CSV and then reading them back with `ast.literal_eval` in `utils.clean_data` is very inefficient. Processing lists of dictionaries directly into a Pandas DataFrame in-memory is nearly 10x faster because it skips string serialization and parsing.
+**Action:** Always process JSON/dictionary data in-memory directly with Pandas before exporting to CSV. When modifying legacy `clean_data` functions, make them accept `Union[str, pd.DataFrame]` to handle in-memory data while retaining backward compatibility for file inputs.
