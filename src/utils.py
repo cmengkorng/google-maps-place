@@ -88,23 +88,68 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
         return None
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
-        return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
-    except (ValueError, SyntaxError, IndexError, KeyError):
+        parsed_list = ast.literal_eval(x) if isinstance(x, str) else x
+        return parsed_list[0]['googleMapsUri'] if parsed_list else None
+    except (ValueError, SyntaxError, IndexError, KeyError, TypeError):
         return None
-    
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+def clean_data(data) -> pd.DataFrame:
+    """
+    Clean the data.
+    
+    :param data: A string (filepath) or a Pandas DataFrame.
+    """
+    if isinstance(data, str):
+        df = pd.read_csv(data)
+    elif isinstance(data, pd.DataFrame):
+        df = data.copy()
+    else:
+        raise ValueError("data must be a file path string or a pandas DataFrame")
+
+    def parse_field(x, key):
+        if x is None or (isinstance(x, float) and pd.isna(x)):
+            return None
+        try:
+            parsed = ast.literal_eval(x) if isinstance(x, str) else x
+            return parsed[key]
+        except (ValueError, SyntaxError, IndexError, KeyError, TypeError):
+            return None
+
+    # Optional columns conditional handling
+    if 'location' in df.columns:
+        df['latitude'] = df['location'].apply(lambda x: parse_field(x, 'latitude'))
+        df['longitude'] = df['location'].apply(lambda x: parse_field(x, 'longitude'))
+    else:
+        df['latitude'] = None
+        df['longitude'] = None
+
+    if 'photos' in df.columns:
+        df['photo_link'] = df['photos'].apply(extract_name)
+    else:
+        df['photo_link'] = None
+
+    if 'displayName' in df.columns:
+        df['name'] = df['displayName'].apply(lambda x: parse_field(x, 'text'))
+    else:
+        df['name'] = None
+
+    if 'nationalPhoneNumber' in df.columns:
+        df['telephone'] = df['nationalPhoneNumber']
+    else:
+        df['telephone'] = None
+
+    if 'googleMapsUri' in df.columns:
+        df['google_maps_link'] = df['googleMapsUri']
+    else:
+        df['google_maps_link'] = None
+
+    for col in ['area', 'category', 'rating']:
+        if col not in df.columns:
+            df[col] = None
+
     cols = ['name',
             'telephone', 
             'area',
