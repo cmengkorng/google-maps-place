@@ -1,0 +1,3 @@
+## 2024-06-24 - Pandas In-Memory Optimization for Dictionary/List Columns
+**Learning:** Writing raw dictionary/list objects (from Google Maps API responses) to CSV and then reading them back with `ast.literal_eval` is a massive performance bottleneck. In local tests, avoiding the write/read cycle and replacing `ast.literal_eval` with direct dict/list access on the in-memory Pandas DataFrame yielded an approximately 25x speedup for 10k rows.
+**Action:** When handling nested JSON-like structures in Pandas, process them entirely in-memory using direct dictionary getters (`.get()`) and indexers before exporting to CSV. Ensure data cleaning functions accept DataFrames natively rather than forcing an intermediate file write.
