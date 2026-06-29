@@ -1,0 +1,3 @@
+## 2024-06-29 - [ast.literal_eval Bottleneck]
+**Learning:** Using `ast.literal_eval` to parse stringified dictionaries within Pandas DataFrames incurs a severe performance penalty. When passing dictionaries or lists into dataframes via a CSV serialization/deserialization cycle, string conversion and ast parsing slow down execution drastically (~13x slower).
+**Action:** The codebase processes Google Maps API data; for optimal performance, handle and clean the data in memory using Pandas DataFrames natively (with dictionaries) rather than serializing raw dictionaries to CSV and deserializing with `ast.literal_eval`. Update cleaning functions to accept both str (filepath) and pd.DataFrame.
