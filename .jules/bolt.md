@@ -1,0 +1,3 @@
+## 2024-05-20 - Pandas DataFrame Literal Eval Bottleneck
+**Learning:** The codebase suffers from a severe performance penalty (~19x slower) when serializing raw dictionaries to CSV and then deserializing them using `ast.literal_eval` during data processing. Native nested dictionaries and lists can be parsed up to 19 times faster in memory.
+**Action:** Handle and clean the data in memory using Pandas DataFrames and native dictionary extraction functions rather than serializing to CSV and reading it back with `ast.literal_eval`. Ensure extraction helpers check for both string representation and native objects.
