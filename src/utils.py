@@ -75,7 +75,14 @@ def fetch_location(search_list, area, bounary):
                     "low_long": sub_bounary[rec]['low'][1],
                 }
                 logger.info(location)
-                result, nextPageToken = google_maps_api.get_place(search_text, location=location, nextPageToken=nextPageToken)
+                response = google_maps_api.get_place(search_text, location=location, nextPageToken=nextPageToken)
+
+                if response is None:
+                    logger.error("API returned None. Stopping pagination for this query.")
+                    break
+
+                result, nextPageToken = response
+
                 if result:
                     result = [{**r, "area": area, "category": search_text} for r in result]
                     places.extend(result)
@@ -88,23 +95,45 @@ def fetch_location(search_list, area, bounary):
     return places
 
 def extract_name(x):
-    if pd.isna(x):
+    if x is None or (isinstance(x, float) and pd.isna(x)):
         return None
     try:
-        parsed_list = ast.literal_eval(x)  # Convert string to list
+        if isinstance(x, str):
+            parsed_list = ast.literal_eval(x)  # Convert string to list
+        else:
+            parsed_list = x
         return parsed_list[0]['googleMapsUri'] if parsed_list else None  # Extract 'name' from first dictionary
     except (ValueError, SyntaxError, IndexError, KeyError):
         return None
     
-def clean_data(file:str) -> pd.DataFrame:
-    df = pd.read_csv(file)
-    df['latitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['latitude'])
-    df['longitude'] = df['location'].apply(lambda x: ast.literal_eval(x)['longitude'])
-    df['photo_link'] = df['photos'].apply(extract_name)
-    df['name'] = df['displayName'].apply(lambda x: ast.literal_eval(x)['text'])
+def clean_data(file_or_df) -> pd.DataFrame:
+    if isinstance(file_or_df, str):
+        df = pd.read_csv(file_or_df)
+        is_stringified = True
+    else:
+        df = file_or_df.copy()
+        is_stringified = False
 
-    df['telephone'] = df['nationalPhoneNumber'].copy()
-    df['google_maps_link'] = df['googleMapsUri'].copy()
+    def get_lat(x):
+        if x is None or (isinstance(x, float) and pd.isna(x)): return None
+        return ast.literal_eval(x)['latitude'] if is_stringified else x['latitude']
+
+    def get_lng(x):
+        if x is None or (isinstance(x, float) and pd.isna(x)): return None
+        return ast.literal_eval(x)['longitude'] if is_stringified else x['longitude']
+
+    def get_name(x):
+        if x is None or (isinstance(x, float) and pd.isna(x)): return None
+        return ast.literal_eval(x)['text'] if is_stringified else x['text']
+
+    df['latitude'] = df.get('location', pd.Series([None]*len(df))).apply(get_lat)
+    df['longitude'] = df.get('location', pd.Series([None]*len(df))).apply(get_lng)
+    df['photo_link'] = df.get('photos', pd.Series([None]*len(df))).apply(extract_name)
+    df['name'] = df.get('displayName', pd.Series([None]*len(df))).apply(get_name)
+
+    df['telephone'] = df.get('nationalPhoneNumber', pd.Series([None]*len(df)))
+    df['google_maps_link'] = df.get('googleMapsUri', pd.Series([None]*len(df)))
+
     cols = ['name',
             'telephone', 
             'area',
@@ -115,6 +144,12 @@ def clean_data(file:str) -> pd.DataFrame:
             'photo_link',
             'google_maps_link'
             ]
+
+    # Ensure all required output columns exist
+    for col in cols:
+        if col not in df.columns:
+            df[col] = None
+
     return df[cols].drop_duplicates()
 
 
