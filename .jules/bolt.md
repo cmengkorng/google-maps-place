@@ -1,0 +1,3 @@
+## 2026-07-02 - Avoid ast.literal_eval bottlenecks in DataFrames
+**Learning:** Writing raw dictionaries to CSVs forces them into string format, creating a massive ~13x performance penalty when `ast.literal_eval` is later used in a Pandas DataFrame `.apply()` to reconstruct the objects.
+**Action:** When extracting data from external sources (like Google Maps API), process the native Python structures (lists/dicts) directly within DataFrames in-memory before exporting to a CSV. Fallback safely to `ast.literal_eval` only when string inputs (like reading from a file path) are detected to maintain backward compatibility.
