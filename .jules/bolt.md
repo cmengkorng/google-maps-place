@@ -1,0 +1,3 @@
+## 2024-05-24 - Avoid CSV Serialization and `ast.literal_eval` during Pipeline Processing
+**Learning:** Writing raw list-of-dict API data to a CSV and then immediately reading it back using `pd.read_csv()` followed by `ast.literal_eval()` incurs a massive performance penalty (~13x slower) compared to passing the native dictionary/list representations directly in memory.
+**Action:** When a function accepts a file path to process intermediate data, consider allowing it to optionally accept the in-memory object (like a Pandas DataFrame) directly. Always write functions to gracefully handle native dictionaries and strings identically.
