@@ -1,0 +1,3 @@
+## 2026-07-07 - Skip ast.literal_eval for Native Memory Data
+**Learning:** The pipeline processed API objects by converting lists of nested dictionaries to a CSV (which implicitly serializes them into strings), then reading them back and using `ast.literal_eval` to deserialize. This string parsing incurs severe overhead and creates a huge bottleneck (0.94s vs 0.03s for 10k rows, roughly 23-30x slower).
+**Action:** When working with API results or Pandas DataFrames, directly pass objects through in-memory rather than relying on intermediate disk writes or string parsing, and check `isinstance(data, pd.DataFrame)` in the cleaning pipeline to directly handle dict arrays.
